@@ -1,12 +1,12 @@
 import numpy as np
 
 from ..utils.align_series import align_timeseries
-from .get_f0_ import get_f0
+from .shs import get_f0_shs
 from .vad import VAD
 
 def get_medianF0(x=None, fs=None, df=None, f0_range=[63, 400], threshold=0.8, scale=True,
                  min_frames=1, default=np.nan):
-    '''The median fundamental frequency of the voiced frames of a recording.
+    '''The median fundamental frequency of the voiced frames of a recording.  ``phon.get_f0_shs()`` is used to measure f0 in x, if df=None, or the df has no f0 column.
 
 Parameters
 ==========
@@ -19,16 +19,16 @@ fs : int, default = None
 
 df : DataFrame, default = None
     A dataframe with an `f0` (or `F0`) column of f0 measurements in Hz.  By default f0 is
-    measured from **x** with `phon.get_f0()`.
+    measured from **x** with `phon.get_f0_shs()`.
 
 f0_range : list of two numbers, default = [63, 400]
-    The lowest and highest f0 to consider, passed to `phon.get_f0()` and `phon.VAD()`.
+    The lowest and highest f0 to consider, passed to `phon.get_f0_shs()` and `phon.VAD()`.
 
 threshold : float (0-1), default = 0.8
     Passed to `phon.VAD()`: frames with a **probv** greater than this are voiced.
 
 scale : bool, float or None, default = True
-    Passed to `phon.get_f0()` and `phon.VAD()`.
+    Passed to `phon.get_f0_shs()` and `phon.VAD()`.
 
 min_frames : int, default = 1
     The number of voiced frames with an f0 value that are needed to take a median.
@@ -58,7 +58,7 @@ Example
 .. code-block:: Python
 
     x, fs = phon.loadsig(example_file, chansel=[0])
-    f0med = phon.get_medianF0(x, fs)  # using phon.get_f0() with the default f0_range
+    f0med = phon.get_medianF0(x, fs)  # using phon.get_f0_shs()
 
     f0df = phon.get_f0_acd(x, fs)  # using one of the other pitch trackers
     f0med = phon.get_medianF0(x, fs, df=f0df)  # calls phon.VAD() to select only voiced frames
@@ -67,7 +67,7 @@ Example
     if df is None:
         if x is None or fs is None:
             raise ValueError('get_medianF0(): give the audio (`x` and `fs`) or a dataframe `df`.')
-        df = get_f0(x, fs, f0_range=list(f0_range), scale=scale)
+        df = get_f0_shs(x, fs, f0_range=list(f0_range), scale=scale)
 
     column = next((c for c in ['f0', 'F0'] if c in df.columns), None)
     if column is None:
