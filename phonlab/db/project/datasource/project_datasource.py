@@ -1,0 +1,150 @@
+from sqlalchemy import Select, func, inspect, select
+from sqlalchemy.orm import aliased
+
+from ...annotation.entity.annotation_label import AnnotationLabelEntity
+from ...annotation.entity.annotation_node import AnnotationNodeEntity
+from ...annotation.entity.annotation_type import AnnotationTypeEntity
+from ...annotation.entity.recording import RecordingEntity
+from ...annotation.entity.recording_talker import RecordingTalkerEntity
+from ...annotation.entity.talker import TalkerEntity
+from ...base.base_entity import BaseEntity
+from ...base.columns import reflect
+from ...base.database import stored_version
+from ...base.datasource import DataSource
+from ...base.schema_info import SCHEMA_VERSION, SchemaInfoEntity
+
+HIDDEN_TABLES = (SchemaInfoEntity.__tablename__,)
+
+
+class ProjectDataSource(DataSource):
+    """Reads the project database for analysis, with SQLAlchemy; changes nothing"""
+
+    def schema_version(self) -> int:
+        with self.database.engine.connect() as connection:
+            return stored_version(connection) or SCHEMA_VERSION
+
+    def list_tables(self) -> list[str]:
+        with self.database.engine.connect() as connection:
+            return sorted(
+                name
+                for name in inspect(connection).get_table_names()
+                if name not in HIDDEN_TABLES
+            )
+
+    def _check_table(self, table: str):
+        tables = self.list_tables()
+        if table not in tables:
+            raise ValueError(
+                f"The project has no table called {table!r}; it has {tables}"
+            )
+
+    def table_columns(self, table: str) -> list[tuple[str, str, str]]:
+        self._check_table(table)
+        entity_table = BaseEntity.metadata.tables.get(table)
+        core = set() if entity_table is None else set(entity_table.columns.keys())
+        with self.database.engine.connect() as connection:
+            return [
+                (
+                    column["name"],
+                    str(column["type"]),
+                    "core" if column["name"] in core else "added",
+                )
+                for column in inspect(connection).get_columns(table)
+            ]
+
+    def read_rows(self, table: str) -> list[tuple]:
+        self._check_table(table)
+        with self.database.engine.connect() as connection:
+            reflected = reflect(connection, table)
+            statement = select(reflected)
+            if "id" in reflected.c:
+                statement = statement.order_by(reflected.c.id)
+            rows = connection.execute(statement)
+            return [tuple(row) for row in rows]
+
+    def recording_talkers(self) -> list[tuple]:
+        return self._rows(
+            select(
+                RecordingEntity.file_stem.label("recording"),
+                TalkerEntity.name.label("talker"),
+            )
+            .select_from(RecordingTalkerEntity)
+            .join(
+                RecordingEntity,
+                RecordingEntity.id == RecordingTalkerEntity.recording_id,
+            )
+            .join(TalkerEntity, TalkerEntity.id == RecordingTalkerEntity.talker_id)
+            .order_by(RecordingTalkerEntity.id)
+        )
+
+    def tiers(self) -> list[tuple]:
+        return self._rows(
+            select(
+                RecordingEntity.file_stem.label("recording"),
+                AnnotationTypeEntity.name.label("tier"),
+                TalkerEntity.name.label("talker"),
+                func.count(AnnotationLabelEntity.id).label("n_labels"),
+            )
+            .select_from(AnnotationTypeEntity)
+            .join(
+                RecordingEntity,
+                RecordingEntity.id == AnnotationTypeEntity.annotation_id,
+            )
+            .outerjoin(TalkerEntity, TalkerEntity.id == AnnotationTypeEntity.talker_id)
+            .outerjoin(
+                AnnotationLabelEntity,
+                AnnotationLabelEntity.annotation_type_id == AnnotationTypeEntity.id,
+            )
+            .group_by(
+                AnnotationTypeEntity.id,
+                RecordingEntity.id,
+                RecordingEntity.file_stem,
+                AnnotationTypeEntity.name,
+                TalkerEntity.name,
+            )
+            .order_by(RecordingEntity.id, AnnotationTypeEntity.id)
+        )
+
+    def labels(
+        self,
+        tiers: list[str] | None = None,
+        recordings: list[str] | None = None,
+        talkers: list[str] | None = None,
+    ) -> list[tuple]:
+        start = aliased(AnnotationNodeEntity)
+        end = aliased(AnnotationNodeEntity)
+        statement = (
+            select(
+                RecordingEntity.file_stem.label("recording"),
+                AnnotationTypeEntity.name.label("tier"),
+                TalkerEntity.name.label("talker"),
+                start.time.label("t1"),
+                end.time.label("t2"),
+                AnnotationLabelEntity.label_text.label("label"),
+            )
+            .select_from(AnnotationLabelEntity)
+            .join(
+                AnnotationTypeEntity,
+                AnnotationTypeEntity.id == AnnotationLabelEntity.annotation_type_id,
+            )
+            .join(
+                RecordingEntity,
+                RecordingEntity.id == AnnotationTypeEntity.annotation_id,
+            )
+            .join(start, start.id == AnnotationLabelEntity.start_node_id)
+            .join(end, end.id == AnnotationLabelEntity.end_node_id)
+            .outerjoin(TalkerEntity, TalkerEntity.id == AnnotationTypeEntity.talker_id)
+            .order_by(RecordingEntity.id, AnnotationTypeEntity.id, start.time, end.time)
+        )
+        if tiers is not None:
+            statement = statement.where(AnnotationTypeEntity.name.in_(tiers))
+        if recordings is not None:
+            statement = statement.where(RecordingEntity.file_stem.in_(recordings))
+        if talkers is not None:
+            statement = statement.where(TalkerEntity.name.in_(talkers))
+        return self._rows(statement)
+
+    def _rows(self, statement: Select) -> list[tuple]:
+        with self.database.engine.connect() as connection:
+            rows = connection.execute(statement)
+            return [tuple(row) for row in rows]
