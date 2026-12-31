@@ -59,6 +59,7 @@ def row_to_tier_label(row: Row) -> TierLabel:
         file_stem, tier_name, AnnotationLabel(s_node, e_node, text, id), start, end
     )
 
+
 def entity_to_recording(
     entity: RecordingEntity, channels: list[RecordingChannelEntity]
 ) -> Recording:

@@ -304,7 +304,6 @@ class AnnotationDataSource(DataSource):
             session.delete(label)
             session.commit()
 
-
     def list_recordings(self) -> list[RecordingEntity]:
         with self.database.open_session() as session:
             stmt = (

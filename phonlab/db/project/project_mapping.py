@@ -7,4 +7,6 @@ def to_table_rows(table_rows_info: TableRowsInfo) -> TableRows:
 
 
 def to_table_column(table_column_info: TableColumnInfo) -> TableColumn:
-    return TableColumn(table_column_info.name, table_column_info.type, table_column_info.kind)
+    return TableColumn(
+        table_column_info.name, table_column_info.type, table_column_info.kind
+    )
