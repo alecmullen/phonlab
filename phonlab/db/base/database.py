@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import Connection, Engine, create_engine, insert, inspect, select
@@ -74,7 +74,7 @@ class SQLiteDatabase(Database):
         backup = None
         database_file = Path(self.dir_path) / PROJECT_DATABASE_FILENAME
         if database_file.exists():
-            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+            stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
             backup_file = database_file.with_name(
                 f"{database_file.stem}.{stamp}.db.bak"
             )

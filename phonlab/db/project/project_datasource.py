@@ -12,6 +12,7 @@ from ..base.columns import reflect
 from ..base.database import stored_version
 from ..base.datasource import DataSource
 from ..base.schema_info import SCHEMA_VERSION, SchemaInfoEntity
+from ..base.table_info import TableColumnInfo, TableRowsInfo
 
 HIDDEN_TABLES = (SchemaInfoEntity.__tablename__,)
 
@@ -38,13 +39,13 @@ class ProjectDataSource(DataSource):
                 f"The project has no table called {table!r}; it has {tables}"
             )
 
-    def table_columns(self, table: str) -> list[tuple[str, str, str]]:
+    def table_columns(self, table: str) -> list[TableColumnInfo]:
         self._check_table(table)
         entity_table = BaseEntity.metadata.tables.get(table)
         core = set() if entity_table is None else set(entity_table.columns.keys())
         with self.database.engine.connect() as connection:
             return [
-                (
+                TableColumnInfo(
                     column["name"],
                     str(column["type"]),
                     "core" if column["name"] in core else "added",
@@ -52,7 +53,7 @@ class ProjectDataSource(DataSource):
                 for column in inspect(connection).get_columns(table)
             ]
 
-    def read_rows(self, table: str) -> list[tuple]:
+    def read_rows(self, table: str) -> TableRowsInfo:
         self._check_table(table)
         with self.database.engine.connect() as connection:
             reflected = reflect(connection, table)
@@ -60,9 +61,9 @@ class ProjectDataSource(DataSource):
             if "id" in reflected.c:
                 statement = statement.order_by(reflected.c.id)
             rows = connection.execute(statement)
-            return [tuple(row) for row in rows]
+            return TableRowsInfo(list(rows.keys()), [tuple(row) for row in rows])
 
-    def recording_talkers(self) -> list[tuple]:
+    def recording_talkers(self) -> TableRowsInfo:
         return self._rows(
             select(
                 RecordingEntity.file_stem.label("recording"),
@@ -77,7 +78,7 @@ class ProjectDataSource(DataSource):
             .order_by(RecordingTalkerEntity.id)
         )
 
-    def tiers(self) -> list[tuple]:
+    def tiers(self) -> TableRowsInfo:
         return self._rows(
             select(
                 RecordingEntity.file_stem.label("recording"),
@@ -110,7 +111,7 @@ class ProjectDataSource(DataSource):
         tiers: list[str] | None = None,
         recordings: list[str] | None = None,
         talkers: list[str] | None = None,
-    ) -> list[tuple]:
+    ) -> TableRowsInfo:
         start = aliased(AnnotationNodeEntity)
         end = aliased(AnnotationNodeEntity)
         statement = (
@@ -144,7 +145,7 @@ class ProjectDataSource(DataSource):
             statement = statement.where(TalkerEntity.name.in_(talkers))
         return self._rows(statement)
 
-    def _rows(self, statement: Select) -> list[tuple]:
+    def _rows(self, statement: Select) -> TableRowsInfo:
         with self.database.engine.connect() as connection:
             rows = connection.execute(statement)
-            return [tuple(row) for row in rows]
+            return TableRowsInfo(list(rows.keys()), [tuple(row) for row in rows])
