@@ -1,17 +1,17 @@
 from sqlalchemy import Select, func, inspect, select
 from sqlalchemy.orm import aliased
 
-from ...annotation.entity.annotation_label import AnnotationLabelEntity
-from ...annotation.entity.annotation_node import AnnotationNodeEntity
-from ...annotation.entity.annotation_type import AnnotationTypeEntity
-from ...annotation.entity.recording import RecordingEntity
-from ...annotation.entity.recording_talker import RecordingTalkerEntity
-from ...annotation.entity.talker import TalkerEntity
-from ...base.base_entity import BaseEntity
-from ...base.columns import reflect
-from ...base.database import stored_version
-from ...base.datasource import DataSource
-from ...base.schema_info import SCHEMA_VERSION, SchemaInfoEntity
+from ..annotation.entity.annotation_label import AnnotationLabelEntity
+from ..annotation.entity.annotation_node import AnnotationNodeEntity
+from ..annotation.entity.annotation_type import AnnotationTypeEntity
+from ..annotation.entity.recording import RecordingEntity
+from ..annotation.entity.recording_talker import RecordingTalkerEntity
+from ..annotation.entity.talker import TalkerEntity
+from ..base.base_entity import BaseEntity
+from ..base.columns import reflect
+from ..base.database import stored_version
+from ..base.datasource import DataSource
+from ..base.schema_info import SCHEMA_VERSION, SchemaInfoEntity
 
 HIDDEN_TABLES = (SchemaInfoEntity.__tablename__,)
 

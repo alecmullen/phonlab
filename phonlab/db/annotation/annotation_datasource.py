@@ -15,19 +15,19 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session, aliased, selectinload
 
-from ...base.base_entity import BaseEntity
-from ...base.columns import add_columns_if_missing, reflect
-from ...base.datasource import DataSource
-from ...base.schema_info import SchemaInfoEntity
-from ...base.table_info import TableInfo
-from ..entity.annotation_label import AnnotationLabelEntity
-from ..entity.annotation_node import AnnotationNodeEntity
-from ..entity.annotation_type import AnnotationTypeEntity
-from ..entity.recording import RecordingEntity, set_recording_columns
-from ..entity.recording_channel import RecordingChannelEntity
-from ..entity.recording_talker import RecordingTalkerEntity
-from ..entity.talker import TalkerEntity
-from ..entity.word import WordEntity
+from ..base.base_entity import BaseEntity
+from ..base.columns import add_columns_if_missing, reflect
+from ..base.datasource import DataSource
+from ..base.schema_info import SchemaInfoEntity
+from ..base.table_info import TableInfo
+from .entity.annotation_label import AnnotationLabelEntity
+from .entity.annotation_node import AnnotationNodeEntity
+from .entity.annotation_type import AnnotationTypeEntity
+from .entity.recording import RecordingEntity, set_recording_columns
+from .entity.recording_channel import RecordingChannelEntity
+from .entity.recording_talker import RecordingTalkerEntity
+from .entity.talker import TalkerEntity
+from .entity.word import WordEntity
 
 # When a table is read to be looked at, a column that points at a row of one of these
 # tables shows this column of that row instead of the row's number
